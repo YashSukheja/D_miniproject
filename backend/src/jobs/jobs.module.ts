@@ -96,6 +96,11 @@ export class JobsService {
     if (me.role === 'TAILOR' && job.tailorId !== me.id) throw new ForbiddenException('This job is not assigned to you');
   }
 
+  /** Prices, advances and settlements are only sent to front-desk roles. */
+  private canSeeMoney(me: AuthUser) {
+    return R.FRONT_DESK.includes(me.role);
+  }
+
   private event(tx: Prisma.TransactionClient, jobId: number, userId: number, note: string, status?: string) {
     return tx.jobEvent.create({ data: { jobId, userId, note, status } });
   }
@@ -111,7 +116,7 @@ export class JobsService {
     const jobs = await this.prisma.job.findMany({
       where: {
         tailorId: me.role === 'TAILOR' ? me.id : f.tailorId,
-        status: f.status === 'OPEN' ? { notIn: ['COMPLETED', 'DELIVERED'] } : f.status || (f.due === 'overdue' ? { notIn: ['COMPLETED', 'DELIVERED'] } : undefined),
+        status: f.status === 'OPEN' ? { notIn: ['COMPLETED', 'DELIVERED'] } : f.status === 'PENDING' ? { in: ['CREATED', 'ASSIGNED'] } : f.status || (f.due === 'overdue' ? { notIn: ['COMPLETED', 'DELIVERED'] } : undefined),
         isAlteration: f.alteration === 'true' ? true : f.alteration === 'false' ? false : undefined,
         dueDate,
         OR: f.q
@@ -126,7 +131,7 @@ export class JobsService {
       include: listInclude,
       orderBy: [{ dueDate: 'asc' }],
     });
-    return jobs.map((j) => this.decorate(j));
+    return jobs.map((j) => ({ ...this.decorate(j), price: this.canSeeMoney(me) ? j.price : null }));
   }
 
   async summary(me: AuthUser) {
@@ -157,17 +162,21 @@ export class JobsService {
     });
     if (!job) throw new NotFoundException('Job not found');
     this.checkTailorOwns(job, me);
+    const money = this.canSeeMoney(me);
     const advances = job.transactions.filter((t) => t.type === 'ADVANCE');
     const settlements = job.transactions.filter((t) => t.type === 'TAILORING_INCOME');
     return {
       ...this.decorate(job),
+      price: money ? job.price : null,
+      transactions: money ? job.transactions : [],
+      events: money ? job.events : job.events.filter((e) => !/^(Advance of|Settled:)/.test(e.note)),
       measurements: JSON.parse(job.measurements || '{}'),
       materials: job.materials.map((m) => ({
         ...m,
         custodyRemaining: m.custody ? round(m.custody.received - m.custody.used - m.custody.returned) : null,
         custodyRef: m.custody ? ref.custody(m.custody.id) : null,
       })),
-      payment: {
+      payment: !money ? null : {
         price: job.price,
         unappliedAdvance: advances.filter((a) => !a.appliedToId).reduce((s, a) => s + a.amount, 0),
         settled: settlements.length > 0,

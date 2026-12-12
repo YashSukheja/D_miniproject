@@ -28,7 +28,7 @@ export class SearchService {
     ]);
     return {
       items,
-      jobs: jobs.map((j) => ({ ...j, ref: ref.job(j.id) })),
+      jobs: jobs.map((j) => ({ ...j, price: R.FRONT_DESK.includes(me.role) ? j.price : null, ref: ref.job(j.id) })),
       transactions: transactions.map((t) => ({ ...t, ref: ref.txn(t.id) })),
       people,
     };

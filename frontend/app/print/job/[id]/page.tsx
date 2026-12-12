@@ -45,7 +45,7 @@ export default function JobSlip({ params }: { params: Promise<{ id: string }> })
           <div style={{ textAlign: 'right' }}>
             <div><b>{job.ref}</b> · {job.customerName}</div>
             <div>{job.garmentType} · due <b>{fmtDate(job.dueDate)}</b></div>
-            <div>Price {inr(job.price)} · Advance paid {inr(job.transactions.filter((t: any) => t.type === 'ADVANCE').reduce((s: number, t: any) => s + t.amount, 0))}</div>
+            {job.price !== null && <div>Price {inr(job.price)} · Advance paid {inr(job.transactions.filter((t: any) => t.type === 'ADVANCE').reduce((s: number, t: any) => s + t.amount, 0))}</div>}
           </div>
         </div>
       </>}

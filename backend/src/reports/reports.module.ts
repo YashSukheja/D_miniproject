@@ -136,7 +136,7 @@ export class ReportsService {
       lowStock: low.map((i) => ({ id: i.id, code: i.code, name: i.name, quantity: i.quantity, reorderLevel: i.reorderLevel, unit: i.unit, supplier: i.supplier })),
       overdue: overdue.map((j) => ({ id: j.id, ref: ref.job(j.id), customerName: j.customerName, dueDate: j.dueDate })),
       desk,
-      jobs: pending.slice(0, 6).map((j) => ({ ...j, ref: ref.job(j.id), overdue: isOverdue(j) })),
+      jobs: pending.slice(0, 6).map((j) => ({ ...j, price: canMoney ? j.price : null, ref: ref.job(j.id), overdue: isOverdue(j) })),
       movements: movements.map((m) => ({ ...m, ref: ref.movement(m.id) })),
       transactions: recentTxns,
       myTasks: myTasks.map((t) => ({ ...t, ref: ref.task(t.id) })),

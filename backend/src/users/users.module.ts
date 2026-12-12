@@ -72,7 +72,7 @@ export class UsersService {
     if (!user) throw new NotFoundException('Employee not found');
     return {
       ...user,
-      tailorJobs: user.tailorJobs.map((j) => ({ ...j, overdue: isOverdue(j) })),
+      tailorJobs: user.tailorJobs.map(({ price, ...j }) => ({ ...j, overdue: isOverdue(j) })),
       permissions: PERMISSIONS[user.role],
     };
   }

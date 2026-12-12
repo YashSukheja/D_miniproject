@@ -93,7 +93,9 @@ location and contact. No online selling, cart or payments (out of scope for vers
 | Receive / return customer fabric | ✓ | ✓ | ✓ | ✓ | |
 | Create jobs, record bills, settle jobs | ✓ | ✓ | ✓ | | |
 | Assign tailors and tasks | ✓ | ✓ | | | |
-| Update own jobs (progress, measurements, consumption) | ✓ | ✓ | | | ✓ (own jobs only) |
+| Update job progress and measurements | ✓ | ✓ | ✓ | | ✓ (own jobs only) |
+| Record material consumption | ✓ | ✓ | | ✓ | ✓ (own jobs only) |
+| See prices, advances and bills | ✓ | ✓ | ✓ | | |
 | Reports (daily, employee-work) | ✓ | ✓ | | | |
 | Add employees, change roles, deactivate | ✓ | | | | |
 

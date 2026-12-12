@@ -44,7 +44,7 @@ export default function TailoringPage() {
 
       {s ? (
         <div className="stats">
-          <Stat label="Pending" value={s.pending} sub="Created or assigned" onClick={() => { resetTabs(); setStatus('ASSIGNED'); }} />
+          <Stat label="Pending" value={s.pending} sub="Created or assigned" onClick={() => { resetTabs(); setStatus('PENDING'); }} />
           <Stat label="In progress" value={s.inProgress} sub="Being stitched" onClick={() => { resetTabs(); setStatus('IN_PROGRESS'); }} />
           <Stat label="Completed" value={s.completed} sub="Awaiting collection" onClick={() => { resetTabs(); setStatus('COMPLETED'); }} />
           <Stat label="Delivered" value={s.delivered} sub="Collected by customer" onClick={() => { resetTabs(); setStatus('DELIVERED'); }} />
@@ -60,7 +60,7 @@ export default function TailoringPage() {
       <div className="filters">
         <input placeholder="Search customer, phone or reference" value={q} onChange={(e) => setQ(e.target.value)} />
         <select value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">Status: All</option><option value="OPEN">Open (not completed)</option>
+          <option value="">Status: All</option><option value="OPEN">Open (not completed)</option><option value="PENDING">Pending (created or assigned)</option>
           <option value="CREATED">Created</option><option value="ASSIGNED">Assigned</option><option value="IN_PROGRESS">In progress</option>
           <option value="COMPLETED">Completed</option><option value="DELIVERED">Delivered</option>
         </select>
@@ -78,7 +78,7 @@ export default function TailoringPage() {
       {s && (
         <div className="tabs">
           {tab(`All jobs · ${s.all}`, !status && !alteration && !due, resetTabs)}
-          {tab(`Pending · ${s.pending}`, status === 'ASSIGNED', () => { resetTabs(); setStatus('ASSIGNED'); })}
+          {tab(`Pending · ${s.pending}`, status === 'PENDING', () => { resetTabs(); setStatus('PENDING'); })}
           {tab(`In progress · ${s.inProgress}`, status === 'IN_PROGRESS', () => { resetTabs(); setStatus('IN_PROGRESS'); })}
           {tab(`Completed · ${s.completed}`, status === 'COMPLETED', () => { resetTabs(); setStatus('COMPLETED'); })}
           {tab(`Delivered · ${s.delivered}`, status === 'DELIVERED', () => { resetTabs(); setStatus('DELIVERED'); })}
