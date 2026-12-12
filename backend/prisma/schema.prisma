@@ -1,0 +1,193 @@
+// Nagar Boutique Management - data model
+// Data stores from the Level 1 DFD:
+//   D1 Users & Roles      -> User
+//   D2 Stock Items        -> Item
+//   D3 Stock Movements    -> StockMovement
+//   D4 Customer Custody   -> CustodyMaterial
+//   D5 Tailoring Jobs     -> Job, JobMaterial, JobEvent
+//   D6 Transactions/Adv.  -> Transaction
+//   D7 Tasks              -> Task
+//
+// SQLite is used so the project runs anywhere with only Node.js installed.
+// Enum-like fields are stored as strings (allowed values listed in comments and src/common/constants.ts).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  phone        String?
+  passwordHash String
+  role         String // OWNER | MANAGER | EMPLOYEE | INVENTORY | TAILOR
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  movements     StockMovement[]
+  tailorJobs    Job[]             @relation("TailorJobs")
+  createdJobs   Job[]             @relation("CreatedJobs")
+  transactions  Transaction[]
+  tasks         Task[]            @relation("AssignedTasks")
+  assignedTasks Task[]            @relation("AssignerTasks")
+  jobEvents     JobEvent[]
+  custody       CustodyMaterial[]
+}
+
+model Item {
+  id           Int      @id @default(autoincrement())
+  code         String   @unique // e.g. SR-01, FB-02
+  name         String
+  category     String // READYMADE | FABRIC
+  garmentType  String? // Saree, Blouse, Suit ... (ready-made only)
+  unit         String // pieces | metres
+  quantity     Float    @default(0)
+  reorderLevel Float    @default(0)
+  price        Int? // selling price in rupees (optional, informational)
+  supplier     String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  movements StockMovement[]
+  materials JobMaterial[]
+}
+
+// Every stock change records quantity, date, employee and reason.
+model StockMovement {
+  id           Int      @id @default(autoincrement())
+  itemId       Int
+  change       Float // + for receipts / returns, - for sales / issues
+  balanceAfter Float
+  reason       String // RECEIPT | SALE | ISSUE | RETURN | ADJUSTMENT | IMPORT
+  note         String?
+  reference    String? // paper bill no., job ref, supplier invoice ...
+  jobId        Int?
+  userId       Int
+  createdAt    DateTime @default(now())
+
+  item Item @relation(fields: [itemId], references: [id])
+  user User @relation(fields: [userId], references: [id])
+  job  Job? @relation(fields: [jobId], references: [id])
+}
+
+// Customer-owned fabric, held in custody. NEVER part of shop stock totals.
+model CustodyMaterial {
+  id            Int       @id @default(autoincrement())
+  customerName  String
+  customerPhone String?
+  description   String
+  unit          String    @default("metres")
+  received      Float
+  used          Float     @default(0)
+  returned      Float     @default(0)
+  jobId         Int?
+  receivedById  Int
+  createdAt     DateTime  @default(now())
+  returnedAt    DateTime?
+
+  job        Job?          @relation(fields: [jobId], references: [id])
+  receivedBy User          @relation(fields: [receivedById], references: [id])
+  materials  JobMaterial[]
+}
+
+model Job {
+  id             Int       @id @default(autoincrement())
+  customerName   String
+  customerPhone  String?
+  garmentType    String // Blouse, Suit, Saree fall ...
+  isAlteration   Boolean   @default(false)
+  measurements   String    @default("{}") // JSON: { "Bust": "34", ... }
+  designNotes    String?
+  designImageUrl String?
+  tailorId       Int?
+  dueDate        DateTime
+  status         String    @default("CREATED") // CREATED | ASSIGNED | IN_PROGRESS | COMPLETED | DELIVERED
+  price          Int       @default(0) // agreed price in rupees
+  createdById    Int
+  createdAt      DateTime  @default(now())
+  deliveredAt    DateTime?
+
+  tailor       User?             @relation("TailorJobs", fields: [tailorId], references: [id])
+  createdBy    User              @relation("CreatedJobs", fields: [createdById], references: [id])
+  materials    JobMaterial[]
+  events       JobEvent[]
+  movements    StockMovement[]
+  custody      CustodyMaterial[]
+  transactions Transaction[]
+}
+
+// Material planned for a job. Planning never touches stock.
+// Shop stock is deducted only when material is ISSUED (once). Consumption of issued
+// material only updates the job; it never deducts stock again.
+model JobMaterial {
+  id        Int    @id @default(autoincrement())
+  jobId     Int
+  source    String // SHOP | CUSTOMER
+  itemId    Int?
+  custodyId Int?
+  planned   Float
+  issued    Float  @default(0) // shop material only
+  consumed  Float  @default(0)
+  returned  Float  @default(0) // issued shop material returned to stock
+
+  job     Job              @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  item    Item?            @relation(fields: [itemId], references: [id])
+  custody CustodyMaterial? @relation(fields: [custodyId], references: [id])
+}
+
+model JobEvent {
+  id        Int      @id @default(autoincrement())
+  jobId     Int
+  status    String?
+  note      String
+  userId    Int
+  createdAt DateTime @default(now())
+
+  job  Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id])
+}
+
+// Paper-bill records. Retail sales and tailoring income are separate types.
+// Advances are UNEARNED until applied at settlement (appliedToId set exactly once).
+model Transaction {
+  id              Int      @id @default(autoincrement())
+  type            String // RETAIL_SALE | TAILORING_INCOME | ADVANCE | EXPENSE
+  billNo          String? // paper bill / voucher number
+  description     String
+  amount          Int // total amount in rupees (for TAILORING_INCOME: full earned amount)
+  advanceApplied  Int      @default(0) // TAILORING_INCOME only: advance amount applied
+  paymentMode     String   @default("CASH") // CASH | UPI | CARD
+  jobId           Int?
+  itemId          Int? // RETAIL_SALE linked to a stock item
+  quantity        Float?
+  appliedToId     Int? // ADVANCE only: the settlement transaction it was applied to
+  userId          Int
+  date            DateTime @default(now())
+  createdAt       DateTime @default(now())
+
+  job       Job?          @relation(fields: [jobId], references: [id])
+  user      User          @relation(fields: [userId], references: [id])
+  appliedTo Transaction?  @relation("AdvanceSettlement", fields: [appliedToId], references: [id])
+  advances  Transaction[] @relation("AdvanceSettlement")
+}
+
+model Task {
+  id           Int      @id @default(autoincrement())
+  title        String
+  notes        String?
+  assigneeId   Int
+  assignedById Int
+  dueDate      DateTime
+  status       String   @default("PENDING") // PENDING | IN_PROGRESS | DONE
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  assignee   User @relation("AssignedTasks", fields: [assigneeId], references: [id])
+  assignedBy User @relation("AssignerTasks", fields: [assignedById], references: [id])
+}

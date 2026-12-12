@@ -1,0 +1,14 @@
+{
+  "name": "nagar-boutique-management",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Nagar Boutique Management - saree retail and tailoring management platform (MCA mini project)",
+  "scripts": {
+    "setup": "npm install && npm install --prefix backend && npm install --prefix frontend && npm run db:setup --prefix backend",
+    "dev": "concurrently -n api,web -c yellow,cyan \"npm run start:dev --prefix backend\" \"npm run dev --prefix frontend\"",
+    "reset-db": "npm run db:reset --prefix backend"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}
